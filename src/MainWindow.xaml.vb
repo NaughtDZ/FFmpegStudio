@@ -173,6 +173,15 @@ Class MainWindow
                 _vm.Container = argv(contIdx + 1)
             End If
 
+            ' --outmode <subfolder|beside|custom> / --delete-source
+            Dim omIdx = Array.IndexOf(argv, "--outmode")
+            If omIdx >= 0 AndAlso omIdx + 1 < argv.Length Then
+                _vm.OutputMode = argv(omIdx + 1)
+            End If
+            If Array.IndexOf(argv, "--delete-source") >= 0 Then
+                _vm.DeleteSourceAfterSuccess = True
+            End If
+
             ' --name-template <tpl> / --overwrite <rename|overwrite|skip>
             Dim tplIdx = Array.IndexOf(argv, "--name-template")
             If tplIdx >= 0 AndAlso tplIdx + 1 < argv.Length Then
@@ -353,9 +362,21 @@ Class MainWindow
         If _vm Is Nothing Then Return
         If _vm.IsRunning Then
             _vm.CancelQueue()
-        Else
-            Await _vm.RunQueueAsync()
+            Return
         End If
+
+        ' 删除源文件不可恢复，开始前必须确认
+        If _vm.DeleteSourceAfterSuccess Then
+            Dim n = _vm.Jobs.Where(Function(j) j.Status = JobStatus.Pending).Count()
+            If n > 0 Then
+                Dim r = MessageBox.Show(
+                    $"转码成功后会删除 {n} 个源文件，且不可恢复。确定继续？",
+                    "FFmpeg Studio", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+                If r <> MessageBoxResult.Yes Then Return
+            End If
+        End If
+
+        Await _vm.RunQueueAsync()
     End Sub
 
     ''' <summary>返回模块库。</summary>

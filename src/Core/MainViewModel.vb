@@ -1117,6 +1117,20 @@ Public Class MainViewModel
                                              job.Status = JobStatus.Done
                                              job.Percent = 100
                                              job.Message = $"完成 · {res.ElapsedMs / 1000.0:0.0}s · {job.SizeText}"
+
+                                             ' 成功后才删源文件：先确认输出真的写出来了，再动输入
+                                             If _deleteSourceAfterSuccess AndAlso
+                                                Not String.Equals(finalOut, job.InputPath, StringComparison.OrdinalIgnoreCase) Then
+                                                 Try
+                                                     Dim outLen = If(IO.File.Exists(finalOut), New IO.FileInfo(finalOut).Length, 0L)
+                                                     If outLen > 0 AndAlso IO.File.Exists(job.InputPath) Then
+                                                         IO.File.Delete(job.InputPath)
+                                                         job.Message = job.Message & " · 源文件已删除"
+                                                     End If
+                                                 Catch ex As Exception
+                                                     job.Message = job.Message & " · 删除源文件失败：" & ex.Message
+                                                 End Try
+                                             End If
                                          Else
                                              job.Status = JobStatus.Failed
                                              job.Message = res.ErrorText
@@ -1211,6 +1225,31 @@ Public Class MainViewModel
     End Property
 
     ' 输出文件名模板。可用占位：{name} {date} {time} {index} {container}
+    ' 输出位置模式：subfolder（源文件旁的 out\）/ beside（源文件同目录）/ custom（指定目录）
+    Private _outputMode As String = "subfolder"
+    Public Property OutputMode As String
+        Get
+            Return _outputMode
+        End Get
+        Set(value As String)
+            If SetField(_outputMode, value, NameOf(OutputMode)) Then
+                Raise(NameOf(OutputDirectoryDisplay))
+                RecalculateOutputs()
+            End If
+        End Set
+    End Property
+
+    ' 转码成功后删除源文件（默认关，开了会在开始队列前确认）
+    Private _deleteSourceAfterSuccess As Boolean
+    Public Property DeleteSourceAfterSuccess As Boolean
+        Get
+            Return _deleteSourceAfterSuccess
+        End Get
+        Set(value As Boolean)
+            SetField(_deleteSourceAfterSuccess, value, NameOf(DeleteSourceAfterSuccess))
+        End Set
+    End Property
+
     Private _outputNameTemplate As String = "{name}_out"
     Public Property OutputNameTemplate As String
         Get
@@ -1236,8 +1275,11 @@ Public Class MainViewModel
 
     Public ReadOnly Property OutputDirectoryDisplay As String
         Get
-            If String.IsNullOrEmpty(_outputDirectory) Then Return "（跟随输入文件）"
-            Return _outputDirectory
+            Select Case If(_outputMode, "subfolder").ToLowerInvariant()
+                Case "beside" : Return "（与源文件同目录）"
+                Case "custom" : Return If(String.IsNullOrWhiteSpace(_outputDirectory), "（未指定，退回 out\）", _outputDirectory)
+                Case Else : Return "（源文件旁的 out\ 子目录）"
+            End Select
         End Get
     End Property
 
@@ -1264,13 +1306,17 @@ Public Class MainViewModel
     End Function
 
     Public Function BuildOutputPath(job As JobVm) As String
+        Dim inDir = IO.Path.GetDirectoryName(job.InputPath)
+        If String.IsNullOrEmpty(inDir) Then inDir = "."
         Dim dir As String
-        If String.IsNullOrEmpty(_outputDirectory) Then
-            Dim inDir = IO.Path.GetDirectoryName(job.InputPath)
-            dir = If(String.IsNullOrEmpty(inDir), "out", IO.Path.Combine(inDir, "out"))
-        Else
-            dir = _outputDirectory
-        End If
+        Select Case If(_outputMode, "subfolder").ToLowerInvariant()
+            Case "beside"
+                dir = inDir                                    ' 源文件同目录
+            Case "custom"
+                dir = If(String.IsNullOrWhiteSpace(_outputDirectory), IO.Path.Combine(inDir, "out"), _outputDirectory)
+            Case Else
+                dir = IO.Path.Combine(inDir, "out")            ' 源文件旁的 out\
+        End Select
 
         ' 扩展名跟着容器走：
         '   音频容器（mp3/flac/wav…）  → 用它自己的扩展名

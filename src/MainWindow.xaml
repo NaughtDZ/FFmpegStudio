@@ -603,7 +603,16 @@
 
                     <Border Grid.Row="2" BorderBrush="#1D2431" BorderThickness="0,1,0,0" Padding="12,9">
                         <StackPanel>
-                            <TextBlock Text="输出目录" FontSize="10" Foreground="#5D6B82"/>
+                            <TextBlock Text="输出位置" FontSize="10" Foreground="#5D6B82"/>
+                            <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding OutputMode}"
+                                      Margin="0,4,0,0" Height="23" Style="{DynamicResource DarkCombo}"
+                                      FontSize="11">
+                                <ComboBoxItem Content="源文件旁的 out\" Tag="subfolder"/>
+                                <ComboBoxItem Content="与源文件同目录" Tag="beside"/>
+                                <ComboBoxItem Content="指定目录" Tag="custom"/>
+                            </ComboBox>
+
+                            <TextBlock Text="输出目录" FontSize="10" Foreground="#5D6B82" Margin="0,7,0,0"/>
                             <DockPanel Margin="0,5,0,0">
                                 <Button DockPanel.Dock="Right" Content="..." Click="PickOutputDir_Click"
                                         Style="{StaticResource ChipButton}" Width="30" Margin="6,0,0,0"
@@ -631,6 +640,10 @@
                                 <ComboBoxItem Content="覆盖同名文件" Tag="overwrite"/>
                                 <ComboBoxItem Content="跳过已存在的" Tag="skip"/>
                             </ComboBox>
+
+                            <CheckBox IsChecked="{Binding DeleteSourceAfterSuccess}" Margin="0,9,0,0"
+                                      Content="成功后删除源文件" FontSize="11" Foreground="#E0A0A0"
+                                      ToolTip="默认关闭；开启后开始队列前会再确认一次。仅在输出文件确认写入成功后删除。"/>
                         </StackPanel>
                     </Border>
                 </Grid>
